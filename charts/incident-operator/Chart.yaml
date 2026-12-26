@@ -1,0 +1,7 @@
+apiVersion: v2
+name: incident-operator
+description: Diagnoses Kubernetes workload failures and applies policy-bounded remediation
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/tushar0410/ai-incident-observability

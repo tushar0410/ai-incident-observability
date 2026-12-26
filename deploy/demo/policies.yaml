@@ -1,0 +1,48 @@
+# Healthy workloads that scripts/e2e.sh breaks one by one.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo
+---
+apiVersion: aiops.tushar0410.github.io/v1alpha1
+kind: RemediationPolicy
+metadata:
+  name: demo
+  namespace: demo
+spec:
+  dryRun: false
+  selector:
+    matchLabels:
+      remediate: "true"
+  limits:
+    cooldownSeconds: 15
+    maxActionsPerHour: 20
+    memoryIncreasePercent: 100
+    maxMemory: 128Mi
+    maxReplicas: 3
+  rules:
+    - failure: CrashLoopBackOff
+      actions: [RollbackDeployment, RestartPod]
+    - failure: ImagePullBackOff
+      actions: [RollbackDeployment]
+    - failure: PodPending
+      actions: [RollbackDeployment]
+    - failure: DeploymentFailed
+      actions: [RollbackDeployment]
+    - failure: OOMKilled
+      actions: [IncreaseMemoryLimit]
+    - failure: HighResourceUsage
+      actions: [ScaleUp]
+---
+apiVersion: aiops.tushar0410.github.io/v1alpha1
+kind: RemediationPolicy
+metadata:
+  name: dry-run
+  namespace: demo
+spec:
+  selector:
+    matchLabels:
+      remediate: dry-run
+  rules:
+    - failure: ImagePullBackOff
+      actions: [RollbackDeployment]

@@ -1,0 +1,119 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: remediationpolicies.aiops.tushar0410.github.io
+spec:
+  group: aiops.tushar0410.github.io
+  scope: Namespaced
+  names:
+    kind: RemediationPolicy
+    plural: remediationpolicies
+    singular: remediationpolicy
+    shortNames: [rp]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Dry Run
+          type: boolean
+          jsonPath: .spec.dryRun
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [rules]
+              properties:
+                dryRun:
+                  type: boolean
+                  default: true
+                  description: Diagnose and validate actions without applying them.
+                allowGitopsDrift:
+                  type: boolean
+                  default: false
+                  description: Allow spec changes to Deployments that Argo CD manages.
+                selector:
+                  type: object
+                  description: Pods this policy covers. Empty selects the whole namespace.
+                  properties:
+                    matchLabels:
+                      type: object
+                      additionalProperties:
+                        type: string
+                limits:
+                  type: object
+                  default: {}
+                  properties:
+                    maxActionsPerHour:
+                      type: integer
+                      minimum: 1
+                      default: 5
+                    cooldownSeconds:
+                      type: integer
+                      minimum: 0
+                      default: 300
+                      description: Minimum time between two actions on the same workload.
+                    maxAttempts:
+                      type: integer
+                      minimum: 1
+                      default: 2
+                      description: Actions per incident before it is escalated to a human.
+                    minConfidence:
+                      type: number
+                      minimum: 0
+                      maximum: 1
+                      default: 0.6
+                    rollbackWindowMinutes:
+                      type: integer
+                      minimum: 1
+                      default: 60
+                      description: Only roll back revisions that are newer than this.
+                    memoryIncreasePercent:
+                      type: integer
+                      minimum: 1
+                      maximum: 200
+                      default: 50
+                    maxMemory:
+                      type: string
+                      pattern: '^[0-9]+(\.[0-9]+)?(Ki|Mi|Gi|Ti|k|M|G|T)?$'
+                      description: Upper bound for IncreaseMemoryLimit. Required for that action.
+                    maxReplicas:
+                      type: integer
+                      minimum: 1
+                      description: Upper bound for ScaleUp. Required for that action.
+                rules:
+                  type: array
+                  minItems: 1
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [failure]
+                  items:
+                    type: object
+                    required: [failure, actions]
+                    properties:
+                      failure:
+                        type: string
+                        enum:
+                          - CrashLoopBackOff
+                          - ImagePullBackOff
+                          - PodPending
+                          - OOMKilled
+                          - DeploymentFailed
+                          - HighResourceUsage
+                      actions:
+                        type: array
+                        minItems: 1
+                        description: Allowlist. The diagnosis can only choose from these actions.
+                        items:
+                          type: string
+                          enum:
+                            - NotifyOnly
+                            - RestartPod
+                            - RollbackDeployment
+                            - IncreaseMemoryLimit
+                            - ScaleUp

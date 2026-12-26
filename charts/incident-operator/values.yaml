@@ -1,0 +1,53 @@
+image:
+  repository: ghcr.io/tushar0410/incident-operator
+  tag: "" # defaults to the chart appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+operator:
+  sweepIntervalSeconds: 30
+  # How long a workload must stay healthy before its incident is resolved.
+  stabilizationSeconds: 60
+  # How long a pod may stay unschedulable before it counts as a failure.
+  pendingGraceSeconds: 60
+  excludedNamespaces: [kube-system]
+
+llm:
+  # none (built-in rules), openai (any OpenAI-compatible API) or anthropic.
+  # Enabling a provider sends redacted logs and events to it.
+  provider: none
+  model: ""
+  baseUrl: ""
+  # Existing Secret with the key "api-key".
+  existingSecret: ""
+
+webhook:
+  # Existing Secret with the key "token". The Alertmanager webhook stays closed without it.
+  existingSecret: ""
+
+persistence:
+  # Holds incident history and the action log that enforces cooldowns and rate limits.
+  enabled: true
+  size: 1Gi
+  storageClass: ""
+
+serviceMonitor:
+  enabled: false
+  labels: {}
+
+prometheusRule:
+  enabled: false
+  labels: {}
+  threshold: 0.9
+  for: 10m
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

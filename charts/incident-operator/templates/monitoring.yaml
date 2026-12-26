@@ -1,0 +1,54 @@
+{{- if .Values.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "op.name" . }}
+  labels:
+    {{- include "op.labels" . | nindent 4 }}
+    {{- with .Values.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels: {{- include "op.selector" . | nindent 6 }}
+  endpoints:
+    - port: http
+{{- end }}
+{{- if .Values.prometheusRule.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "op.name" . }}
+  labels:
+    {{- include "op.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: incident-operator
+      rules:
+        - alert: PodCPUNearLimit
+          expr: |
+            sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))
+              / sum by (namespace, pod) (kube_pod_container_resource_limits{resource="cpu"})
+              > {{ .Values.prometheusRule.threshold }}
+          for: {{ .Values.prometheusRule.for }}
+          labels:
+            severity: warning
+            failure_type: HighResourceUsage
+          annotations:
+            description: 'CPU is at {{ "{{ $value | humanizePercentage }}" }} of the limit'
+        - alert: PodMemoryNearLimit
+          expr: |
+            sum by (namespace, pod) (container_memory_working_set_bytes{container!=""})
+              / sum by (namespace, pod) (kube_pod_container_resource_limits{resource="memory"})
+              > {{ .Values.prometheusRule.threshold }}
+          for: {{ .Values.prometheusRule.for }}
+          labels:
+            severity: warning
+            failure_type: HighResourceUsage
+          annotations:
+            description: 'Memory is at {{ "{{ $value | humanizePercentage }}" }} of the limit'
+{{- end }}

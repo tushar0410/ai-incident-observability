@@ -1,0 +1,46 @@
+# A single Alertmanager that forwards alerts to the operator webhook.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager
+data:
+  alertmanager.yml: |
+    route:
+      receiver: incident-operator
+      group_by: [alertname, namespace]
+      group_wait: 1s
+      group_interval: 5s
+    receivers:
+      - name: incident-operator
+        webhook_configs:
+          - url: http://incident-operator/webhooks/alertmanager
+            send_resolved: true
+            http_config:
+              authorization:
+                credentials_file: /secrets/token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+spec:
+  selector:
+    matchLabels: {app: alertmanager}
+  template:
+    metadata:
+      labels: {app: alertmanager}
+    spec:
+      containers:
+        - name: alertmanager
+          image: quay.io/prometheus/alertmanager:v0.28.1
+          args: [--config.file=/config/alertmanager.yml, --storage.path=/tmp]
+          readinessProbe:
+            httpGet: {path: /-/ready, port: 9093}
+          volumeMounts:
+            - {name: config, mountPath: /config}
+            - {name: token, mountPath: /secrets}
+      volumes:
+        - name: config
+          configMap: {name: alertmanager}
+        - name: token
+          secret: {secretName: incident-operator-webhook}

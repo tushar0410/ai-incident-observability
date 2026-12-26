@@ -8,3 +8,7 @@ __pycache__/
 
 # Database
 *.db
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/

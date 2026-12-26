@@ -28,20 +28,12 @@ kind load docker-image "$IMAGE" --name "$CLUSTER" -q
 
 kubectl create namespace argocd
 kubectl apply -n argocd --server-side -f \
-  "https://raw.githubusercontent.com/argoproj/argo-cd/$ARGOCD_VERSION/manifests/core-install.yaml" >/dev/null
+  "https://raw.githubusercontent.com/argoproj/argo-cd/$ARGOCD_VERSION/manifests/install.yaml" >/dev/null
+# argocd-server creates the default project and the server.secretkey the controller needs.
+kubectl -n argocd rollout status deployment/argocd-server --timeout=240s
+kubectl -n argocd wait appproject/default --for=create --timeout=60s
 kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=240s
 kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=240s
-
-# argocd-server normally creates this project, but the core install leaves it out.
-kubectl apply -f - <<'EOF'
-apiVersion: argoproj.io/v1alpha1
-kind: AppProject
-metadata: {name: default, namespace: argocd}
-spec:
-  sourceRepos: ['*']
-  destinations: [{namespace: '*', server: '*'}]
-  clusterResourceWhitelist: [{group: '*', kind: '*'}]
-EOF
 
 # Use the committed Application, pointed at this revision and the locally built image.
 kubectl patch --local -f deploy/argocd/application.yaml --type merge -o yaml -p '{"spec":{"source":{
